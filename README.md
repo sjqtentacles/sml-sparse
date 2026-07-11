@@ -65,6 +65,52 @@ val v   = Sparse.get a (2, 0)             (* 4.0 *)
 val aI  = Sparse.spmm (a, Sparse.eye 2)   (* = a *)
 ```
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+builds a 3x3 sparse matrix from COO triples and exercises conversion, queries,
+transpose, scale, add, `spmv`, `spmm` against the identity, and a `denseParity`
+check (output is byte-identical under MLton and Poly/ML):
+
+```
+3x3 sparse matrix built from COO triples:
+  dense:
+  [4.000000,0.000000,~2.000000]
+  [0.000000,3.000000,0.000000]
+  [1.000000,0.000000,5.000000]
+  dims = (3,3)
+  nnz  = 5
+  get(0,2)  = ~2.000000
+  getRow 2  = [1.000000,0.000000,5.000000]
+
+transpose:
+  [4.000000,0.000000,1.000000]
+  [0.000000,3.000000,0.000000]
+  [~2.000000,0.000000,5.000000]
+
+scale by 2.0:
+  [8.000000,0.000000,~4.000000]
+  [0.000000,6.000000,0.000000]
+  [2.000000,0.000000,10.000000]
+
+add m + (m scaled by 2.0):
+  [12.000000,0.000000,~6.000000]
+  [0.000000,9.000000,0.000000]
+  [3.000000,0.000000,15.000000]
+
+spmv against [1.000000,2.000000,3.000000]:
+  result = [~2.000000,6.000000,16.000000]
+
+spmm m * (identity 3), should equal m:
+  [4.000000,0.000000,~2.000000]
+  [0.000000,3.000000,0.000000]
+  [1.000000,0.000000,5.000000]
+
+denseParity check (spmv vs. dense mat-vec) on the same vector:
+  spmv  = [~2.000000,6.000000,16.000000]
+  dense = [~2.000000,6.000000,16.000000]
+```
+
 ## Known limitations
 
 - `denseParity` is a **testing helper** that reconstructs a dense matrix (via the
