@@ -27,6 +27,10 @@ struct
 
   fun fromCoo { rows, cols, entries } =
     let
+      val () = if rows < 0 orelse cols < 0 then raise Dim "fromCoo: negative dimension" else ()
+      val () = List.app (fn (r,c,_) =>
+                 if r < 0 orelse r >= rows orelse c < 0 orelse c >= cols
+                 then raise Dim "fromCoo: index out of range" else ()) entries
       val sorted = coalesce (sortEntries entries)
       val vals = Array.fromList (List.map (fn (_,_,v) => v) sorted)
       val colIdx = Array.fromList (List.map (fn (_,c,_) => c) sorted)
@@ -72,13 +76,15 @@ struct
 
   fun getRow (csr : csr) r =
     let val cols = #cols csr
+        val () = if r < 0 orelse r >= #rows csr then raise Dim "getRow: out of range" else ()
     in List.tabulate (cols, fn c => get csr (r, c)) end
 
   fun toDense (csr as { rows, cols, ... } : csr) =
     List.tabulate (rows, fn r => List.tabulate (cols, fn c => get csr (r, c)))
 
   fun eye n =
-    fromCoo { rows = n, cols = n, entries = List.tabulate (n, fn i => (i, i, 1.0)) }
+    if n < 0 then raise Dim "eye: negative dimension"
+    else fromCoo { rows = n, cols = n, entries = List.tabulate (n, fn i => (i, i, 1.0)) }
   val identity = eye
 
   fun diag ds =
@@ -147,6 +153,7 @@ struct
       val nr = List.length denseRows
       val () = if nr <> cols then raise Dim "mulDense: inner dimension" else ()
       val nc = case denseRows of [] => 0 | r :: _ => List.length r
+      val () = List.app (fn r => if List.length r <> nc then raise Dim "mulDense: ragged" else ()) denseRows
       val { entries, ... } = toCoo csr
       fun cell (i, j) =
         List.foldl (fn ((r,k,v), acc) =>
@@ -156,14 +163,20 @@ struct
 
   fun denseParity csr x =
     let
+      val sparse = spmv csr x   (* first: it checks the vector length *)
       val { rows, cols, entries } = toCoo csr
       val denseRows = List.tabulate (rows, fn r =>
         List.tabulate (cols, fn c =>
           let fun find [] = 0.0 | find ((rr,cc,v)::rest) = if rr = r andalso cc = c then v else find rest
           in find entries end))
-      val m = Matrix.fromRows denseRows
-      val b = Matrix.fromRows [x]
-      val prod = Matrix.mul (m, Matrix.transpose b)
-      val dense = List.tabulate (rows, fn i => Matrix.sub (prod, i, 0))
-    in (spmv csr x, dense) end
+      (* Matrix has no empty matrices; the product is then a zero vector. *)
+      val dense =
+        if rows = 0 orelse cols = 0 then List.tabulate (rows, fn _ => 0.0)
+        else
+          let
+            val m = Matrix.fromRows denseRows
+            val b = Matrix.fromRows [x]
+            val prod = Matrix.mul (m, Matrix.transpose b)
+          in List.tabulate (rows, fn i => Matrix.sub (prod, i, 0)) end
+    in (sparse, dense) end
 end
