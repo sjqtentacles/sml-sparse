@@ -87,6 +87,40 @@ struct
                (approx2 (S.toDense (S.fromDense ad))
                         (S.toDense (S.spmm (S.fromDense ad, S.eye 2))))
 
+    (* checkRaises accepts any exception; these must be Sparse.Dim itself *)
+    fun checkDim name thunk =
+      checkBool name (true, (ignore (thunk ()); false) handle S.Dim _ => true | _ => false)
+    fun coo22 e = S.fromCoo { rows = 2, cols = 2, entries = [(0,0,1.0), e] }
+
+    val () = section "fromCoo rejects entries outside the matrix"
+    val () = checkDim "row -1" (fn () => coo22 (~1,0,9.0))
+    val () = checkDim "row = rows" (fn () => coo22 (2,0,9.0))
+    val () = checkDim "col -1" (fn () => coo22 (0,~1,9.0))
+    val () = checkDim "col = cols" (fn () => coo22 (0,2,9.0))
+    val () = checkDim "explicit zero outside" (fn () => coo22 (0,2,0.0))
+    val () = checkInt "last cell is inside" (2, S.nnz (coo22 (1,1,9.0)))
+    val () = checkDim "negative rows" (fn () => S.fromCoo { rows = ~1, cols = 1, entries = [] })
+    val () = checkDim "negative cols" (fn () => S.fromCoo { rows = 1, cols = ~1, entries = [] })
+    val () = checkDim "eye -1" (fn () => S.eye ~1)
+    val () = checkBool "eye 0 is empty" (true, S.dims (S.eye 0) = (0, 0))
+
+    val () = section "Dim on ragged, out-of-range and empty input"
+    val row2 = S.fromDense [[1.0,1.0]]
+    val () = checkDim "mulDense, short later row" (fn () => S.mulDense row2 [[1.0,2.0],[3.0]])
+    val () = checkDim "mulDense, long later row" (fn () => S.mulDense row2 [[1.0],[3.0,4.0]])
+    val () = check "mulDense, rectangular" (approx2 [[4.0,6.0]] (S.mulDense row2 [[1.0,2.0],[3.0,4.0]]))
+    val noCols = S.fromCoo { rows = 2, cols = 0, entries = [] }
+    val () = checkDim "getRow past the end, no columns" (fn () => S.getRow noCols 2)
+    val () = checkDim "getRow -1, no columns" (fn () => S.getRow noCols ~1)
+    val () = checkInt "getRow in range, no columns" (0, List.length (S.getRow noCols 1))
+    val () = checkDim "denseParity, bad vector length" (fn () => S.denseParity (S.fromDense [[1.0,2.0]]) [1.0])
+    fun parity name (want, m, v) =
+      check name ((let val (s, d) = S.denseParity m v in approx want s andalso approx want d end)
+                  handle _ => false)
+    val () = parity "denseParity, 0x0" ([], S.fromDense [], [])
+    val () = parity "denseParity, 2x0" ([0.0,0.0], noCols, [])
+    val () = parity "denseParity, 0x2" ([], S.fromCoo { rows = 0, cols = 2, entries = [] }, [1.0,2.0])
+
     val () = section "Sparse: properties (sml-check, seed 0wx1)"
     val seed : Check.seed = 0wx1
 

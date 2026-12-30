@@ -15,7 +15,8 @@ products. Dimension mismatches raise `Sparse.Dim`.
   Three arrays: `vals`, `colIdx`, `rowPtr` (standard CSR layout).
 
 `fromCoo` **sums** duplicate `(row,col)` entries and drops explicit zeros, so the
-stored representation is always canonical.
+stored representation is always canonical. It raises `Dim` for a negative
+dimension or an entry outside `rows` x `cols`.
 
 ## API
 

@@ -10,7 +10,8 @@ sig
 
   (* --- construction / conversion --- *)
 
-  (* Build CSR from COO triples. Duplicate (row,col) entries are SUMMED. *)
+  (* Build CSR from COO triples. Duplicate (row,col) entries are SUMMED.
+     Raises Dim for a negative dimension or an entry outside rows x cols. *)
   val fromCoo   : coo -> csr
   val toCoo     : csr -> coo
   val fromDense : real list list -> csr
